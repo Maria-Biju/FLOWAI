@@ -1,5 +1,10 @@
-import streamlit as st
+
+from dotenv import load_dotenv, find_dotenv
+
+load_dotenv(find_dotenv())
+
 from llm_agent import plan_workflow
+import streamlit as st
 
 st.title("FLOWAI - Workflow Automation (MVP)")
 
