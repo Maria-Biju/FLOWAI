@@ -1,0 +1,3 @@
+streamlit
+requests 
+# """requests will be used to call the DeepSeek HTTP API directly"""
