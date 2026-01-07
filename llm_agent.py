@@ -8,24 +8,15 @@ load_dotenv()
 PROVIDER = os.getenv("FLOWAI_LLM_PROVIDER", "rules").lower()
 
 # -------- API keys from environment --------
-
-DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 # -------- Base URLs (per provider) --------
-# DeepSeek: OpenAI-compatible chat completions API. [web:74]
-DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions"
 
 # OpenAI: standard chat completions endpoint.
 OPENAI_API_URL = "https://api.openai.com/v1/chat/completions"
 
-# Gemini: REST generateContent endpoint. [web:83]
-# You can switch between gemini-2.0-flash and gemini-pro here.
-GEMINI_MODEL = "gemini-2.0-flash"
-GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent"
 
 
 
@@ -66,47 +57,6 @@ def _plan_with_rules(prompt: str) -> str:
     return "\n".join(lines)
 
 
-# -------- DeepSeek --------
-# Uses DeepSeek chat completions API and "deepseek-chat" model. [web:74]
-
-
-def _plan_with_deepseek(prompt: str) -> str:
-    if not DEEPSEEK_API_KEY:
-        return _plan_with_rules(prompt)
-
-    headers = {
-        "Authorization": f"Bearer {DEEPSEEK_API_KEY}",
-        "Content-Type": "application/json",
-    }
-
-    payload = {
-        "model": "deepseek-chat",  # keep or adjust per DeepSeek docs. [web:74]
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": prompt},
-        ],
-        "temperature": 0.2,
-    }
-
-    try:
-        response = requests.post(DEEPSEEK_API_URL, headers=headers, json=payload, timeout=30)
-        if response.status_code == 401:
-            return (
-                "1. Authentication with the DeepSeek API failed.\n"
-                "2. Please check that DEEPSEEK_API_KEY and model/URL are correct.\n"
-                "3. Using the rule-based planner as a fallback."
-            )
-        response.raise_for_status()
-        data = response.json()
-        content = data["choices"][0]["message"]["content"]
-        return content
-    except Exception as e:
-        return (
-            "1. An error occurred while calling the DeepSeek API.\n"
-            f"2. Error details: {e}\n"
-            "3. Using the rule-based planner as a fallback."
-        )
-
 
 # -------- OpenAI (optional, only if you add key) --------
 
@@ -138,43 +88,6 @@ def _plan_with_openai(prompt: str) -> str:
     except Exception as e:
         return (
             "1. An error occurred while calling the OpenAI API.\n"
-            f"2. Error details: {e}\n"
-            "3. Using the rule-based planner as a fallback."
-        )
-
-
-# -------- Gemini (REST generateContent) --------
-# Uses Gemini 2.0 Flash via REST: .../v1beta/models/gemini-2.0-flash:generateContent. [web:83]
-
-
-def _plan_with_gemini(prompt: str) -> str:
-    if not GEMINI_API_KEY:
-        return _plan_with_rules(prompt)
-
-    params = {"key": GEMINI_API_KEY}
-    payload = {
-        "contents": [
-            {
-                "role": "user",
-                "parts": [
-                    {
-                        "text": SYSTEM_PROMPT + "\n\nUser request:\n" + prompt
-                    }
-                ],
-            }
-        ]
-    }
-
-    try:
-        response = requests.post(GEMINI_API_URL, params=params, json=payload, timeout=30)
-        response.raise_for_status()
-        data = response.json()
-        # generateContent returns candidates[0].content.parts[0].text in the simple case. [web:83]
-        content = data["candidates"][0]["content"]["parts"][0]["text"]
-        return content
-    except Exception as e:
-        return (
-            "1. An error occurred while calling the Gemini API.\n"
             f"2. Error details: {e}\n"
             "3. Using the rule-based planner as a fallback."
         )
@@ -246,12 +159,10 @@ def plan_workflow(prompt: str) -> List[str]:
     - Gets a numbered workflow text.
     - Parses the text into a Python list of steps.
     """
-    if PROVIDER == "deepseek":
-        raw = _plan_with_deepseek(prompt)
-    elif PROVIDER == "openai":
+   
+    if PROVIDER == "openai":
         raw = _plan_with_openai(prompt)
-    elif PROVIDER == "gemini":
-        raw = _plan_with_gemini(prompt)
+    
     elif PROVIDER == "groq":
         raw = _plan_with_groq(prompt)
     else:
